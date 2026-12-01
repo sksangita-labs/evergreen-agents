@@ -93,6 +93,10 @@ jobs:
           sandbox: workspace-write
           safety-strategy: unprivileged-user
           codex-user: codex
+          # The run is started by Qodo's review comment. In an organisation the Qodo app has no
+          # write access, so the action refused it. The gate job above already limits runs to
+          # Qodo's review comments on agent/* branches.
+          allow-bot-users: qodo-code-review
           output-file: .agent-context/final.md
       - name: Give the files back to the runner
         run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
