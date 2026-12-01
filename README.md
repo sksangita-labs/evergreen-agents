@@ -25,14 +25,15 @@ and an Escalation service that alerts caregivers.
 
 ## Quick start (from a clean checkout)
 
-You need **git**, **make**, **Python 3.12 or newer** and **[uv](https://docs.astral.sh/uv/)**. If `uv` is
-missing, install it with `brew install uv` (macOS) or `curl -LsSf https://astral.sh/uv/install.sh | sh`, then
-open a new terminal. uv downloads Python 3.12 itself if your machine doesn't have it.
+You need **git**, **make**, **curl** (for the HTTP API examples) and **[uv](https://docs.astral.sh/uv/)**.
+On a new Mac, the first `git` or `make` asks to install the Xcode Command Line Tools, which provide all three.
+If `uv` is missing, install it with `brew install uv` or `curl -LsSf https://astral.sh/uv/install.sh | sh`,
+then open a new terminal. The project needs Python 3.12 or newer; uv installs it for you if it's missing.
 
 ```bash
 git clone https://github.com/sksangita-labs/evergreen-agents.git
 cd evergreen-agents
-make install   # creates .venv and installs the locked dependencies (uv sync)
+make install   # uv sync: creates .venv and installs the locked dependencies, expect "Installed N packages" (or "Checked N packages" when already installed)
 make test      # pytest, offline, against a fake model: expect "... passed, 1 skipped"
 make lint      # ruff + mypy (strict): expect "All checks passed!" and "Success: no issues found"
 ```
@@ -42,7 +43,10 @@ API and runs only when you opt in (see "Using a real model").
 
 ## Try it
 
-Everything below runs offline with the default fake model, which always falls back to fixed wording.
+Everything below runs offline with the default fake model. For Health Sentinel it returns a fixed
+placeholder sentence ("This is a calm explanation from the fake model."), and it sends every check-in reply to
+the numbered options. Caregiver times are always shown with the date, in UTC (AGENTS.md rule 6), so a reading
+entered as `08:12+05:30` appears as `02:42 UTC`.
 
 ### Health Sentinel (command line)
 
@@ -69,7 +73,8 @@ uv run python -m agents.wellbeing_checkin
 ```
 
 It asks the five questions one at a time. Answer in your own words. With the fake model every reply goes to
-the numbered options, so type the option number when asked. To try it without typing, pipe the replies in:
+the numbered options, so type the option number when asked. It ends with the same `Triage`, `Reasons`,
+`To elder` and (for amber) `To carer` lines as the example below. To try it without typing, pipe the replies in:
 
 ```bash
 printf 'most days\n2\nnearly every day\n3\noften\n3\nsometimes\n2\nhardly ever\n1\n' \
@@ -89,11 +94,13 @@ In a second terminal:
 ```bash
 curl -s localhost:8000/health                                 # {"status": "ok"}
 curl -s "localhost:8000/triage/bp?systolic=186&diastolic=104"  # the same result as the CLI, as JSON
-curl -s "localhost:8000/triage/hr?bpm=0"                       # 422, invalid reading, no triage
+curl -s -w ' %{http_code}\n' "localhost:8000/triage/hr?bpm=0"  # the problems, then 422: no triage
 ```
 
-Set `API_TOKEN` to require `Authorization: Bearer <token>` on `/triage`. With a real model the server refuses
-to start without `API_TOKEN`, so a public URL cannot spend your key. Logs show the path only, never the values.
+Stop the server with Ctrl-C. It listens on all interfaces (0.0.0.0), so other machines on your network can
+reach it: set `API_TOKEN` on a shared network to require `Authorization: Bearer <token>` on `/triage`. With a
+real model the server refuses to start without `API_TOKEN`, so a public URL cannot spend your key. Logs show
+the path only, never the values.
 
 ## Using a real model
 
