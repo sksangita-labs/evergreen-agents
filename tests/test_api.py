@@ -90,10 +90,18 @@ def test_openai_without_a_token_refuses_to_start() -> None:
     check_config({})
 
 
-def test_non_ascii_token_or_header_gives_401_not_a_crash() -> None:
+def test_non_ascii_header_gives_401_not_a_crash() -> None:
     """Qodo Medium on PR #43: compare_digest raises TypeError for non-ASCII str."""
     assert _get("/triage/hr?bpm=80", token="s3cret", Authorization="Bearer sécret")[0] == 401
-    assert _get("/triage/hr?bpm=80", token="sécret", Authorization="Bearer sécret")[0] == 200
+
+
+def test_non_ascii_token_refuses_to_start() -> None:
+    """Qodo Medium on a05dee7: http.server decodes headers as ISO-8859-1, so a non-ASCII
+    token sent as UTF-8 could never match. Tokens must be ASCII."""
+    from agents.health_sentinel.api import check_config
+
+    with pytest.raises(SystemExit, match="ASCII"):
+        check_config({"API_TOKEN": "sécret"})
 
 
 def test_connections_time_out() -> None:

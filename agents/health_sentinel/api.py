@@ -110,8 +110,12 @@ def make_handler(sentinel: HealthSentinel, token: str | None) -> type[BaseHTTPRe
 
 def check_config(env: Mapping[str, str]) -> None:
     """Refuse to start an open server that would spend a model key for any caller."""
-    if env.get("LLM_PROVIDER", "fake") != "fake" and not env.get("API_TOKEN"):
+    token = env.get("API_TOKEN", "")
+    if env.get("LLM_PROVIDER", "fake") != "fake" and not token:
         raise SystemExit("LLM_PROVIDER is not 'fake', so set API_TOKEN to protect the key")
+    # http.server decodes headers as ISO-8859-1, so a non-ASCII token could never match.
+    if not token.isascii():
+        raise SystemExit("API_TOKEN must be ASCII")
 
 
 def main() -> None:
