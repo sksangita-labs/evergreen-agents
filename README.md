@@ -58,8 +58,8 @@ uv run python -m agents.health_sentinel hr 0          # invalid: prints the reas
 
 Options go **before** `bp` or `hr`:
 
-- `--at 2026-11-06T08:12+05:30` sets when the reading was taken. It needs a timezone offset; a time without
-  one is rejected.
+- `--at 2026-11-06T08:12+05:30` sets when the reading was taken (default: now). It needs a timezone offset; a
+  time without one is rejected.
 - `--json` prints one JSON object (triage, escalation, reasons, rule version) for scripts.
 
 ```bash
@@ -73,8 +73,9 @@ uv run python -m agents.wellbeing_checkin
 ```
 
 It asks the five questions one at a time. Answer in your own words. With the fake model every reply goes to
-the numbered options, so type the option number when asked. It ends with the same `Triage`, `Reasons`,
-`To elder` and (for amber) `To carer` lines as the example below. To try it without typing, pipe the replies in:
+the numbered options, so each question is answered twice: your words first, then an option number. It ends with
+`Triage`, `Reasons`, `To elder` and, for amber, `To carer` lines, as in the piped run below. To try it without
+typing, pipe the replies in:
 
 ```bash
 printf 'most days\n2\nnearly every day\n3\noften\n3\nsometimes\n2\nhardly ever\n1\n' \
@@ -97,10 +98,14 @@ curl -s "localhost:8000/triage/bp?systolic=186&diastolic=104"  # the same result
 curl -s -w ' %{http_code}\n' "localhost:8000/triage/hr?bpm=0"  # the problems, then 422: no triage
 ```
 
-Stop the server with Ctrl-C. It listens on all interfaces (0.0.0.0), so other machines on your network can
-reach it: set `API_TOKEN` on a shared network to require `Authorization: Bearer <token>` on `/triage`. With a
-real model the server refuses to start without `API_TOKEN`, so a public URL cannot spend your key. Logs show
-the path only, never the values.
+Stop the server with Ctrl-C (Python prints a `KeyboardInterrupt` traceback; that is normal).
+
+Setting `API_TOKEN` makes `/triage` require `Authorization: Bearer <token>`. With a real model the server
+refuses to start without it, so a public URL cannot spend your key. Logs show the path only, never the values.
+
+**This local server speaks plain HTTP and listens on all interfaces (0.0.0.0).** Anyone on the same network can
+reach it, and a token sent over plain HTTP can be read by anyone watching that network. Use it on your own
+machine only. To share it, put it behind HTTPS, as the Railway deployment below does, and use a fresh token.
 
 ## Using a real model
 
@@ -128,8 +133,8 @@ data only.
 
 ## Deploying the API
 
-The demo API runs on Railway from `main`, using [`railway.json`](railway.json) (start command and `/health`
-check). Set `LLM_PROVIDER`, `LLM_MODEL_SMALL`, `LLM_REASONING_EFFORT`, `OPENAI_API_KEY` and `API_TOKEN` as
+The demo API runs on Railway from `main` over HTTPS, using [`railway.json`](railway.json) (start command and
+`/health` check). Set `LLM_PROVIDER`, `LLM_MODEL_SMALL`, `LLM_REASONING_EFFORT`, `OPENAI_API_KEY` and `API_TOKEN` as
 service variables. A scheduled Checkly API check calls `/triage/bp?systolic=186&diastolic=104` with the token
 and asserts `triage == red`, `requires_escalation == true` and the rule version.
 
@@ -157,7 +162,9 @@ The workflows need these once per repository:
   Actions).
 - **Labels** `ready-for-agent`, `agent-blocked`, `fix-round-1` and `fix-round-2`.
 - **Qodo** installed on the repository (the Qodo GitHub app), so PRs get reviewed. Its settings are in
-  [`.pr_agent.toml`](.pr_agent.toml).
+  [`.pr_agent.toml`](.pr_agent.toml). On earlier runs Qodo did not always review PRs opened by the automation
+  on its own. If an agent PR has no Qodo review comment after a few minutes, comment `/agentic_review` on it:
+  the fix round only starts from Qodo's review comment.
 - **Settings → Actions → General → Workflow permissions:** tick "Allow GitHub Actions to create and approve
   pull requests". In an organisation, turn it on at the organisation level first. Without it the PR step fails
   with "GitHub Actions is not permitted to create or approve pull requests".
