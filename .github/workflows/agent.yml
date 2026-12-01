@@ -145,8 +145,12 @@ jobs:
           # Safe to re-run: if an earlier attempt already pushed this same patch, keep that branch.
           # A branch with different content is never overwritten; a person decides.
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            git fetch origin "$BRANCH"
-            if git diff --quiet FETCH_HEAD HEAD; then
+            git fetch --depth=2 origin "$BRANCH"
+            # Compare the change itself (patch id), not whole trees, so a newer main does not
+            # make the same patch look different. A branch with later commits never matches.
+            theirs=$(git diff "FETCH_HEAD^" FETCH_HEAD | git patch-id --stable | cut -d' ' -f1)
+            ours=$(git diff "HEAD^" HEAD | git patch-id --stable | cut -d' ' -f1)
+            if [ -n "$ours" ] && [ "$ours" = "$theirs" ]; then
               echo "$BRANCH already has this patch; not pushing again."
             else
               echo "::error::$BRANCH already exists with different content. Delete it or rename it, then re-run."
@@ -171,7 +175,7 @@ jobs:
             echo
             echo "Opened automatically by the agent workflow. A person decides whether to merge."
           } > pr-body.md
-          URL=$(gh pr list --head "$BRANCH" --state open --json url -q '.[0].url')
+          URL=$(gh pr list --head "$BRANCH" --state open --json url -q '.[0].url // empty')
           if [ -n "$URL" ]; then
             echo "A PR for $BRANCH is already open: $URL"
           else
