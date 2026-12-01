@@ -60,3 +60,15 @@ checks the elder and caregiver wording and the bad-input tests by hand, and repo
 problem. Changes to `core/rules/` and `thresholds.yaml` still need human review (rule 4).
 
 How the work flows from ticket to `main`, with every gate: [`docs/factory-diagram.md`](docs/factory-diagram.md).
+
+## Wellbeing check-in
+
+Run the five mood and loneliness questions with synthetic replies.
+
+```bash
+uv run python -m agents.wellbeing_checkin
+```
+
+Answer each question in your own words. If a reply is unclear or the model is
+unavailable, choose from the numbered options. The default offline fake uses
+those options. Fixed screening rules report green or amber.

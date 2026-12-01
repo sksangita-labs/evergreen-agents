@@ -25,6 +25,9 @@ A change is done when `make lint` and `make test` both pass. Tests must never ne
 - `core/rules/`: `thresholds.yaml` and the engine that decides triage
 - `core/llm/`: the only LLM client, with prompts, timeout and fallback
 - `agents/health_sentinel/`: reading -> rules -> explanation -> `AgentResult`
+- `agents/wellbeing_checkin/`: questions, interactive check-in and fixed messages
+- `core/rules/screens.py` and `screens.yaml`: wellbeing scoring and sourced cutoffs
+- `core/llm/screen_answers.py` and `prompts.py`: wellbeing reply interpretation and validation
 - `evals/`, `tests/`: triage cases and tests
 
 ## Rules
@@ -41,7 +44,7 @@ A change is done when `make lint` and `make test` both pass. Tests must never ne
 
 ### 3. No personal data in logs or prompts
 
-- **Applies to:** every `logging` call, `core/llm/prompts.py` and the audit log. Log ids and `trace_id` only, never health values, names or phone numbers. Prompts contain only the triage level and the reasons built from known measurement names.
+- **Applies to:** every `logging` call, `core/llm/prompts.py` and the audit log. Log ids and `trace_id` only, never health values, names or phone numbers. Triage prompts contain only the triage level and the reasons built from known measurement names. The wellbeing interpretation prompt may include the current question, its fixed answer scale and the elder’s reply to that question. Never add names, ids, or answers to other questions.
 - **Why:** health data is sensitive and logs travel. Free-text keys or values copied into a prompt can also compete with the safety instructions.
 
 ### 4. Safety changes carry tests, sources and human review
