@@ -17,9 +17,12 @@ from core.rules.engine import load_rules
 
 
 def _time_as_entered(moment: datetime) -> str:
-    """The reading time as entered, with its offset, then in UTC (rule 6: never ambiguous)."""
-    local = moment.astimezone()
-    return f"{local.isoformat(timespec='minutes')} ({to_utc(moment):%Y-%m-%d %H:%M} UTC)"
+    """The reading time as entered, with its offset, then in UTC (rule 6: never ambiguous).
+
+    Formats `moment` itself: `astimezone()` would convert to the host's zone, not the entered one.
+    """
+    timespec = "minutes" if not (moment.second or moment.microsecond) else "auto"
+    return f"{moment.isoformat(timespec=timespec)} ({to_utc(moment):%Y-%m-%d %H:%M} UTC)"
 
 
 def main(argv: list[str] | None = None) -> int:

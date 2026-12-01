@@ -83,3 +83,24 @@ def test_at_without_an_offset_is_rejected(capsys: pytest.CaptureFixture[str]) ->
 def test_at_that_is_not_a_time_is_rejected() -> None:
     with pytest.raises(SystemExit):
         main(["--at", "yesterday", "bp", "186", "104"])
+
+
+def test_at_shows_the_entered_offset_whatever_the_host_zone(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CI runs in UTC: the Measured line must not depend on the machine's zone."""
+    import time
+
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    try:
+        assert main(["--at", "2026-11-06T08:12+05:30", "bp", "186", "104"]) == 0
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert "Measured:   2026-11-06T08:12+05:30 (2026-11-06 02:42 UTC)" in capsys.readouterr().out
+
+
+def test_at_keeps_seconds_when_given(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--at", "2026-11-06T08:12:59+05:30", "hr", "128"]) == 0
+    assert "Measured:   2026-11-06T08:12:59+05:30 (2026-11-06 02:42 UTC)" in capsys.readouterr().out
