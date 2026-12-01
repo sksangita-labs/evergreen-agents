@@ -2,7 +2,9 @@
 
 A day-by-day reference for the Qodo Hackathon (2 Nov to 2 Dec 2026): what each challenge asked, what was built, and what was posted in that day's Discussion thread.
 
-"Worked on" is the date the work was done, which can differ from the challenge's scheduled day.
+"Worked on" is the date the work was done, which can differ from the challenge's scheduled day. From Day 16 on,
+the last column gives the status stated in the post. Day 15 is not covered here. The repository moved from
+`sksangita/evergreen-agents` to `sksangita-labs/evergreen-agents` during Day 16; old links redirect.
 
 Where to submit: [Start here thread](https://github.com/orgs/qodo-hackathon/discussions/1). All daily threads: https://github.com/orgs/qodo-hackathon/discussions
 
@@ -24,6 +26,12 @@ Where to submit: [Start here thread](https://github.com/orgs/qodo-hackathon/disc
 | 12 | Give your factory the full picture | 21 to 27 Nov | Ticket #22; PRs #36, #37, #38 | posted |
 | 13 | Teach your factory a new skill | 27 Nov | PR #39 | posted |
 | 14 | Turn your quality gate into a workflow | 27 Nov | PR #40 | posted (INCOMPLETE) |
+| 16 | Scan your repo with Arnica | 29 to 30 Nov | Arnica scan; `ci.yml` finding | COMPLETE |
+| 17 | What did your agent decide? | 30 Nov | PR #23 (Agent Session Review) | COMPLETE |
+| 18 | Turn a red build into useful feedback | 1 Dec | PR #42 | INCOMPLETE |
+| 19 | What is your factory learning? | 1 Dec | Findings across PRs #1 to #42 | COMPLETE |
+| 20 | Monitor your factory's output | 1 Dec | PR #43; Railway; Checkly | COMPLETE |
+| Final | Finalize your software factory | 1 to 2 Dec | Ticket #45; PRs #44, #46, #47, #48 | submission |
 
 ---
 
@@ -220,7 +228,90 @@ removed. The cause is unresolved. PR B (inside the guard) was not opened. Posted
 
 ---
 
-## Backlog after Day 14
+## Day 16: Scan your repo with Arnica
+
+**What was done:** Arnica scanned the repository (`main` at `1f54af7`) and reported 3 Medium SAST findings, all
+"GitHub actions artipacked vulnerability". The one investigated, `ci.yml` line 12, is real but low impact: the CI
+job runs pull-request code while the checkout token is saved in `.git/config`, but the token is read-only and no
+artifact is uploaded. Decision: fix as hardening (`persist-credentials: false`), not applied that day. The other
+two jobs need the token to push and run no code from the patch. The factory diagram marks the scan as run and
+PR checks, policies and notifications as planned.
+
+---
+
+## Day 17: What did your agent decide?
+
+**What was done:** Qodo Agent Session Review on PR #23 (the heart-rate PR Codex opened from ticket #22, head
+`d97a1aa`). Decision investigated: an invalid heart rate raises Pydantic's `ValidationError` when the reading is
+created, and `InvalidReadingError` only at triage, while the ticket named `InvalidReadingError` for every invalid
+reading. Checked against the ticket, AGENTS.md rule 2, the tests and the CLI, then accepted in the review UI as
+consistent with how blood pressure already behaves. Setup needed the repository authorized for codebase reads in
+the Qodo portal.
+
+**Links:** [PR #23](https://github.com/sksangita-labs/evergreen-agents/pull/23), [ticket #22](https://github.com/sksangita-labs/evergreen-agents/issues/22)
+
+---
+
+## Day 18: Turn a red build into useful feedback
+
+**What was done:** with no recent failed CI job to use, a defect was planted and recorded beforehand. PR #42
+adds `--at` to the CLI, with a bare `astimezone()` that converts to the machine's zone. It passed locally (IST)
+and failed on the UTC CI runner. Qodo's `/checks` command replied that it was deprecated on 1 October 2026, so
+Qodo's CI read (`read-review-data` checks, jobs and logs) and its code review (a High naming the host-zone bug)
+were used instead. Fixed in `a554e50` with a test that forces `TZ=UTC`; the follow-up CI run passed. Posted as
+INCOMPLETE, because Qodo's CI-failure feedback itself could not run.
+
+**Links:** [PR #42](https://github.com/sksangita-labs/evergreen-agents/pull/42), [failed job](https://github.com/sksangita-labs/evergreen-agents/actions/runs/46569117964/job/142375500591),
+[passing job](https://github.com/sksangita-labs/evergreen-agents/actions/runs/46571342843/job/142382980697)
+
+---
+
+## Day 19: What is your factory learning?
+
+**What was done:** Analytics was not available on the trial workspace, so the Findings page and the Qodo CLI were
+used: 69 findings on 18 PRs (24 High, 39 Medium, 6 Low), checked between the two sources. Question: do the
+time-handling findings show one recurring gap? Eight findings on eight PRs were traced to their code. They are
+four different problems (missing date and zone, an instruction that suppressed the check, an overridable
+conversion, and the planted host-zone bug), each caught before merge. Decision: supported no change. Next
+evidence: add a check against bare `astimezone()` if a real PR repeats it.
+
+---
+
+## Day 20: Monitor your factory's output
+
+**What was done:** a demo HTTP API (PR #43, three Qodo review rounds, every High and Medium fixed with tests)
+deployed on Railway with an OpenAI model and a required bearer token. A Checkly API check runs every 30 minutes:
+`GET /triage/bp?systolic=186&diastolic=104` must return 200, `triage` red, `requires_escalation` true and
+`thresholds@v2`. One scheduled pass, and a controlled failure (one assertion set to green) that sent the alert
+email, then restored. Setting it up showed every model call timing out at 4 seconds while the check stayed
+green, because triage never depends on the model. `LLM_REASONING_EFFORT=minimal` fixed it (1.2 to 1.6 s).
+
+**Links:** [PR #43](https://github.com/sksangita-labs/evergreen-agents/pull/43), [health check](https://evergreen-agents-production.up.railway.app/health)
+
+---
+
+## Final: Finalize your software factory
+
+**Factory run:** ticket [#45](https://github.com/sksangita-labs/evergreen-agents/issues/45), a wellbeing check-in where the model reads the elder's own words
+and fixed rules decide green or amber, went to Codex, then PR [#46](https://github.com/sksangita-labs/evergreen-agents/pull/46): 22 new tests, CI passing,
+Qodo review complete, the first automatic fix round (it changed nothing), the owner's rule 4 review, merged.
+Where a person stepped in:
+- The repo move had broken the label trigger. Fixed in [#44](https://github.com/sksangita-labs/evergreen-agents/pull/44).
+- The organization's Actions setting blocked the PR step. Turned on in GitHub settings.
+- A leftover branch blocked a re-run.
+- The Qodo bot couldn't start fix rounds, a gap since Day 10. Fixed in [#47](https://github.com/sksangita-labs/evergreen-agents/pull/47), with 4 Qodo rounds;
+  the owner approved one round past the gate's limit.
+- Gate 1 ran late.
+- CI needed a close and reopen.
+- The owner dismissed one sandbox-only Medium.
+
+**Fresh setup:** the README became a setup guide ([#48](https://github.com/sksangita-labs/evergreen-agents/pull/48)). Two fresh agent sessions followed it from
+clean clones. The first found 8 gaps, all fixed; the second passed. Qodo's High on the README (a token over
+plain HTTP) was fixed before merge. Also merged on the way: #40 (`--json`), #42 (`--at`) and #43 (API).
+
+---
+
+## Backlog after the final challenge
 
 | Ticket | What | State |
 |---|---|---|
@@ -229,3 +320,4 @@ removed. The cause is unresolved. PR B (inside the guard) was not opened. Posted
 | [#15](https://github.com/sksangita/evergreen-agents/issues/15) | Enforced LLM timeouts | closed |
 | [#16](https://github.com/sksangita/evergreen-agents/issues/16) | OpenAI provider in `core/llm` | closed |
 | [#22](https://github.com/sksangita/evergreen-agents/issues/22) | Resting heart rate as a second vital | closed |
+| [#45](https://github.com/sksangita-labs/evergreen-agents/issues/45) | Wellbeing check-in | closed |
