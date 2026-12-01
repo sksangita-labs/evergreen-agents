@@ -4,6 +4,7 @@ Add --at 2026-11-06T08:12+05:30 (before bp or hr) for a reading taken earlier.
 """
 
 import argparse
+import json
 import sys
 import uuid
 from datetime import UTC, datetime
@@ -39,6 +40,11 @@ def main(argv: list[str] | None = None) -> int:
         help="when the reading was taken, ISO 8601 with an offset, e.g. 2026-11-06T08:12+05:30 "
         "(default: now; put it before bp or hr)",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="print the result as one JSON object instead of text (put it before bp or hr)",
+    )
     subparsers = parser.add_subparsers(dest="vital", required=True)
     bp = subparsers.add_parser("bp", help="blood pressure in mmHg")
     bp.add_argument("systolic", type=float)
@@ -66,6 +72,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     trace_id = f"tr_{uuid.uuid4().hex[:8]}"
     result = HealthSentinel(load_rules(), get_client()).assess(reading, trace_id)
+
+    if args.json:
+        print(json.dumps(result.model_dump(mode="json")))
+        return 0
 
     print(f"Measured:   {_time_as_entered(reading.measured_at)}")
     print(f"Triage:     {result.triage.value.upper()}")

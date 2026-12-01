@@ -39,6 +39,12 @@ Check a synthetic resting heart rate (bpm):
 uv run python -m agents.health_sentinel hr 128
 ```
 
+Add `--json` before the vital to get one JSON object (triage, escalation, reasons, rule version) for scripts:
+
+```bash
+uv run python -m agents.health_sentinel --json hr 128
+```
+
 ## Adding a vital
 
 AGENTS.md rule 5 says a new vital arrives with its rules, units and tests. Use the Claude Code skill
