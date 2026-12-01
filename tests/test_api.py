@@ -77,3 +77,26 @@ def test_logs_have_the_path_but_never_the_values(caplog: pytest.LogCaptureFixtur
         handler.log_message('"%s" %s %s', "GET /triage/bp?systolic=186&diastolic=104", "200", "-")
     assert "GET /triage/bp" in caplog.text
     assert "186" not in caplog.text and "104" not in caplog.text
+
+
+def test_openai_without_a_token_refuses_to_start() -> None:
+    """Qodo High on PR #43: a public URL must not spend the key."""
+    from agents.health_sentinel.api import check_config
+
+    with pytest.raises(SystemExit, match="API_TOKEN"):
+        check_config({"LLM_PROVIDER": "openai"})
+    check_config({"LLM_PROVIDER": "openai", "API_TOKEN": "s3cret"})
+    check_config({"LLM_PROVIDER": "fake"})
+    check_config({})
+
+
+def test_non_ascii_token_or_header_gives_401_not_a_crash() -> None:
+    """Qodo Medium on PR #43: compare_digest raises TypeError for non-ASCII str."""
+    assert _get("/triage/hr?bpm=80", token="s3cret", Authorization="Bearer sécret")[0] == 401
+    assert _get("/triage/hr?bpm=80", token="sécret", Authorization="Bearer sécret")[0] == 200
+
+
+def test_connections_time_out() -> None:
+    """Qodo Medium on PR #43: a slow client must not hold a thread forever."""
+    handler_class = make_handler(SENTINEL, None)
+    assert handler_class.timeout is not None and 0 < handler_class.timeout <= 30

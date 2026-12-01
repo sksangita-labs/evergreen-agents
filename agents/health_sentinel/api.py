@@ -5,8 +5,9 @@
     GET /health
 
 Run: PORT=8000 uv run python -m agents.health_sentinel.api
-If API_TOKEN is set, /triage requires the header `Authorization: Bearer <API_TOKEN>`. Set it
-whenever LLM_PROVIDER=openai, so a public URL cannot spend the key. Rules decide triage; the
+If API_TOKEN is set, /triage requires the header `Authorization: Bearer <API_TOKEN>`. With any
+provider other than `fake`, the server refuses to start without API_TOKEN, so a public URL cannot
+spend the key. Rules decide triage; the
 model only words the explanation (AGENTS.md rule 1). Logs carry the method and path only, never
 the values (rule 3).
 """
@@ -55,7 +56,8 @@ def handle(
         return 405, {"error": "use GET"}
     # Header names are case-insensitive in HTTP.
     auth = next((v for k, v in headers.items() if k.lower() == "authorization"), "")
-    if token and not hmac.compare_digest(auth, f"Bearer {token}"):
+    # Compare bytes: compare_digest raises TypeError for non-ASCII str.
+    if token and not hmac.compare_digest(auth.encode(), f"Bearer {token}".encode()):
         return 401, {"error": "missing or wrong bearer token"}
 
     kind, unit, names = VITALS[parts[1]]
@@ -84,6 +86,8 @@ def handle(
 
 def make_handler(sentinel: HealthSentinel, token: str | None) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10  # seconds per socket read, so a slow client cannot hold a thread forever
+
         def _respond(self) -> None:
             headers = {key: value for key, value in self.headers.items()}
             status, body = handle(self.command, self.path, headers, sentinel, token)
@@ -104,8 +108,15 @@ def make_handler(sentinel: HealthSentinel, token: str | None) -> type[BaseHTTPRe
     return Handler
 
 
+def check_config(env: Mapping[str, str]) -> None:
+    """Refuse to start an open server that would spend a model key for any caller."""
+    if env.get("LLM_PROVIDER", "fake") != "fake" and not env.get("API_TOKEN"):
+        raise SystemExit("LLM_PROVIDER is not 'fake', so set API_TOKEN to protect the key")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    check_config(os.environ)
     sentinel = HealthSentinel(load_rules(), get_client())
     token = os.environ.get("API_TOKEN") or None
     port = int(os.environ.get("PORT", "8000"))
