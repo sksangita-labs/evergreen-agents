@@ -232,8 +232,10 @@ removed. The cause is unresolved. PR B (inside the guard) was not opened. Posted
 
 **What was done:** Arnica scanned the repository (`main` at `1f54af7`) and reported 3 Medium SAST findings, all
 "GitHub actions artipacked vulnerability". The one investigated, `ci.yml` line 12, is real but low impact: the CI
-job runs pull-request code while the checkout token is saved in `.git/config`, but the token is read-only and no
-artifact is uploaded. Decision: fix as hardening (`persist-credentials: false`), not applied that day. The other
+job runs pull-request code while the checkout token is saved in `.git/config`. The token is read-only only
+because the repository's default workflow permission is `read` (checked on 1 Dec); `ci.yml` does not pin
+`permissions`, so changing that default would make it writable. No artifact is uploaded. Decision: fix as hardening (`persist-credentials: false`, and pin `permissions: contents: read`), not applied
+yet. The other
 two jobs need the token to push and run no code from the patch. The factory diagram marks the scan as run and
 PR checks, policies and notifications as planned.
 
