@@ -33,8 +33,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.issue.number }}
         run: |
-          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,labels)
+          info=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName,labels,isCrossRepository)
           branch=$(jq -r .headRefName <<<"$info")
+          # Only PRs from this repository: a fork PR can reuse an agent/* branch name, and the fix
+          # job would then check out and push to this repo's branch of that name.
+          if [ "$(jq -r .isCrossRepository <<<"$info")" != "false" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           labels=$(jq -r '.labels[].name' <<<"$info")
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           case "$branch" in agent/*) ;; *) echo "run=false" >> "$GITHUB_OUTPUT"; exit 0;; esac
@@ -93,6 +96,10 @@ jobs:
           sandbox: workspace-write
           safety-strategy: unprivileged-user
           codex-user: codex
+          # The run is started by Qodo's review comment. In an organisation the Qodo app has no
+          # write access, so the action refused it. The gate job above already limits runs to
+          # Qodo's review comments on agent/* branches.
+          allow-bot-users: qodo-code-review
           output-file: .agent-context/final.md
       - name: Give the files back to the runner
         run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
