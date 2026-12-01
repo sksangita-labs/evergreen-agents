@@ -1,4 +1,7 @@
-"""Demo CLI: python -m agents.health_sentinel bp 186 104; python -m agents.health_sentinel hr 128"""
+"""Demo CLI: python -m agents.health_sentinel bp 186 104; python -m agents.health_sentinel hr 128
+
+Add --at 2026-11-06T08:12+05:30 (before bp or hr) for a reading taken earlier.
+"""
 
 import argparse
 import json
@@ -9,9 +12,18 @@ from datetime import UTC, datetime
 from pydantic import ValidationError
 
 from agents.health_sentinel.agent import HealthSentinel
-from core.contracts import VitalKind, VitalReading
+from core.contracts import VitalKind, VitalReading, to_utc
 from core.llm import get_client
 from core.rules.engine import load_rules
+
+
+def _time_as_entered(moment: datetime) -> str:
+    """The reading time as entered, with its offset, then in UTC (rule 6: never ambiguous).
+
+    Formats `moment` itself: `astimezone()` would convert to the host's zone, not the entered one.
+    """
+    timespec = "minutes" if not (moment.second or moment.microsecond) else "auto"
+    return f"{moment.isoformat(timespec=timespec)} ({to_utc(moment):%Y-%m-%d %H:%M} UTC)"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -21,6 +33,12 @@ def main(argv: list[str] | None = None) -> int:
             "Triage one blood pressure or resting heart rate reading. "
             "Demo only, not a medical device."
         ),
+    )
+    parser.add_argument(
+        "--at",
+        type=datetime.fromisoformat,
+        help="when the reading was taken, ISO 8601 with an offset, e.g. 2026-11-06T08:12+05:30 "
+        "(default: now; put it before bp or hr)",
     )
     parser.add_argument(
         "--json",
@@ -45,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
                 else {"bpm": args.bpm}
             ),
             unit="mmHg" if args.vital == "bp" else "bpm",
-            measured_at=datetime.now(UTC),
+            measured_at=args.at or datetime.now(UTC),
             source="cli",
         )
     except ValidationError as error:
@@ -59,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result.model_dump(mode="json")))
         return 0
 
+    print(f"Measured:   {_time_as_entered(reading.measured_at)}")
     print(f"Triage:     {result.triage.value.upper()}")
     print(f"Escalate:   {'yes' if result.requires_escalation else 'no'}")
     print(f"Reasons:    {'; '.join(result.reasons)}")
