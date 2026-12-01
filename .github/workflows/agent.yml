@@ -1,7 +1,7 @@
 name: agent
 
 # Fires when an issue gets the "ready-for-agent" label, added by someone with admin or maintain
-# permission on the repo (checked by the gate job, so it still works after a transfer to an org).
+# permission on the repo (checked in each job, so it still works after a transfer to an org).
 # Job 1 runs Codex with a read-only token and produces a patch. Job 2 holds the write
 # token, pushes the patch to agent/ticket-<n> and opens a PR. Nothing here merges.
 on:
@@ -13,39 +13,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  gate:
-    # Was `github.actor == github.repository_owner`. After the repo moved to an organisation the
-    # owner became the org, so no person matched and every run was skipped. Check the labeller's
-    # permission instead.
-    if: github.event.label.name == 'ready-for-agent'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      allowed: ${{ steps.check.outputs.allowed }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission || echo none)
-          case "$permission" in
-            admin|maintain) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "allowed=false" >> "$GITHUB_OUTPUT"
-               echo "::notice::$ACTOR has '$permission' permission; only admin or maintain can start the agent." ;;
-          esac
-
   implement:
-    needs: gate
-    if: needs.gate.outputs.allowed == 'true'
+    if: github.event.label.name == 'ready-for-agent'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       issues: read
     steps:
+      # Was `github.actor == github.repository_owner`. After the repo moved to an organisation the
+      # owner became the org, so no person matched and every run was skipped. Both the labeller
+      # (github.actor) and whoever started this attempt (github.triggering_actor, which differs on
+      # a re-run) must have admin or maintain permission. Every job that does work checks this
+      # itself, so re-running one job alone cannot skip it.
+      - name: Check who started this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELLER: ${{ github.actor }}
+          STARTER: ${{ github.triggering_actor }}
+        run: |
+          for user in "$LABELLER" "$STARTER"; do
+            permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$user/permission" --jq .permission || echo none)
+            case "$permission" in
+              admin|maintain) ;;
+              *) echo "::error::$user has '$permission' permission; only admin or maintain can run the agent."; exit 1 ;;
+            esac
+          done
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -107,6 +100,24 @@ jobs:
       ISSUE: ${{ github.event.issue.number }}
       BRANCH: agent/ticket-${{ github.event.issue.number }}
     steps:
+      # Was `github.actor == github.repository_owner`. After the repo moved to an organisation the
+      # owner became the org, so no person matched and every run was skipped. Both the labeller
+      # (github.actor) and whoever started this attempt (github.triggering_actor, which differs on
+      # a re-run) must have admin or maintain permission. Every job that does work checks this
+      # itself, so re-running one job alone cannot skip it.
+      - name: Check who started this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELLER: ${{ github.actor }}
+          STARTER: ${{ github.triggering_actor }}
+        run: |
+          for user in "$LABELLER" "$STARTER"; do
+            permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$user/permission" --jq .permission || echo none)
+            case "$permission" in
+              admin|maintain) ;;
+              *) echo "::error::$user has '$permission' permission; only admin or maintain can run the agent."; exit 1 ;;
+            esac
+          done
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
