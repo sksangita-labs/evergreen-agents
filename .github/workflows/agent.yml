@@ -1,6 +1,7 @@
 name: agent
 
-# Fires when an issue gets the "ready-for-agent" label (added by the repo owner).
+# Fires when an issue gets the "ready-for-agent" label, added by someone with admin or maintain
+# permission on the repo (checked by the gate job, so it still works after a transfer to an org).
 # Job 1 runs Codex with a read-only token and produces a patch. Job 2 holds the write
 # token, pushes the patch to agent/ticket-<n> and opens a PR. Nothing here merges.
 on:
@@ -12,8 +13,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    # Was `github.actor == github.repository_owner`. After the repo moved to an organisation the
+    # owner became the org, so no person matched and every run was skipped. Check the labeller's
+    # permission instead.
+    if: github.event.label.name == 'ready-for-agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission || echo none)
+          case "$permission" in
+            admin|maintain) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "allowed=false" >> "$GITHUB_OUTPUT"
+               echo "::notice::$ACTOR has '$permission' permission; only admin or maintain can start the agent." ;;
+          esac
+
   implement:
-    if: github.event.label.name == 'ready-for-agent' && github.actor == github.repository_owner
+    needs: gate
+    if: needs.gate.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
