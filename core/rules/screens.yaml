@@ -1,0 +1,11 @@
+version: v1
+mood:
+  id: screen.mood_phq2
+  version: v1
+  source: "Kroenke, Spitzer and Williams (2003), Medical Care 41(11)"
+  cutoff: 3
+loneliness:
+  id: screen.loneliness_ucla3
+  version: v1
+  source: "Hughes et al. (2004), Research on Aging 26(6)"
+  cutoff: 6
