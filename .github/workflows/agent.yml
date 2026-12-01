@@ -142,23 +142,13 @@ jobs:
           git checkout -b "$BRANCH"
           git apply --index out/agent.patch
           git commit -m "Implement #$ISSUE (automated agent run)"
-          # Safe to re-run: if an earlier attempt already pushed this same patch, keep that branch.
-          # A branch with different content is never overwritten; a person decides.
+          # An existing branch is never reused or overwritten: a person checks it, deletes it and
+          # re-runs this job, which rebuilds the branch from the same saved patch.
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            git fetch --depth=2 origin "$BRANCH"
-            # Compare the change itself (patch id, whitespace kept), not whole trees, so a newer main does not
-            # make the same patch look different. A branch with later commits never matches.
-            theirs=$(git diff "FETCH_HEAD^" FETCH_HEAD | git patch-id --verbatim | cut -d' ' -f1)
-            ours=$(git diff "HEAD^" HEAD | git patch-id --verbatim | cut -d' ' -f1)
-            if [ -n "$ours" ] && [ "$ours" = "$theirs" ]; then
-              echo "$BRANCH already has this patch; not pushing again."
-            else
-              echo "::error::$BRANCH already exists with different content. Delete it or rename it, then re-run."
-              exit 1
-            fi
-          else
-            git push origin "$BRANCH"
+            echo "::error::$BRANCH already exists. Check it, delete it if it is a leftover of an earlier attempt, then re-run this job."
+            exit 1
           fi
+          git push origin "$BRANCH"
       - name: Open the PR
         run: |
           TITLE=$(gh issue view "$ISSUE" --json title -q .title)
@@ -175,10 +165,5 @@ jobs:
             echo
             echo "Opened automatically by the agent workflow. A person decides whether to merge."
           } > pr-body.md
-          URL=$(gh pr list --head "$BRANCH" --state open --json url -q '.[0].url // empty')
-          if [ -n "$URL" ]; then
-            echo "A PR for $BRANCH is already open: $URL"
-          else
-            URL=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file pr-body.md)
-            gh issue comment "$ISSUE" --body "Agent opened $URL. Waiting for Qodo's review."
-          fi
+          URL=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file pr-body.md)
+          gh issue comment "$ISSUE" --body "Agent opened $URL. Waiting for Qodo's review."
