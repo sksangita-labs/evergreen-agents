@@ -146,10 +146,10 @@ jobs:
           # A branch with different content is never overwritten; a person decides.
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
             git fetch --depth=2 origin "$BRANCH"
-            # Compare the change itself (patch id), not whole trees, so a newer main does not
+            # Compare the change itself (patch id, whitespace kept), not whole trees, so a newer main does not
             # make the same patch look different. A branch with later commits never matches.
-            theirs=$(git diff "FETCH_HEAD^" FETCH_HEAD | git patch-id --stable | cut -d' ' -f1)
-            ours=$(git diff "HEAD^" HEAD | git patch-id --stable | cut -d' ' -f1)
+            theirs=$(git diff "FETCH_HEAD^" FETCH_HEAD | git patch-id --verbatim | cut -d' ' -f1)
+            ours=$(git diff "HEAD^" HEAD | git patch-id --verbatim | cut -d' ' -f1)
             if [ -n "$ours" ] && [ "$ours" = "$theirs" ]; then
               echo "$BRANCH already has this patch; not pushing again."
             else
